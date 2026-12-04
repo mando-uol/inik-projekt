@@ -43,12 +43,17 @@
 #include <Adafruit_BMP280.h>
 #include <WiFi.h>
 #include <WebServer.h>
+#include <Adafruit_NeoPixel.h>
 #include "zugangsdaten.h"
 
 U8G2_SSD1306_64X48_ER_F_HW_I2C display(U8G2_R0, U8X8_PIN_NONE);
 Adafruit_AHTX0  aht;
 Adafruit_BMP280 bmp;
 WebServer server(80);        // 80 ist der uebliche Port fuer Webseiten
+
+Adafruit_NeoPixel led(1, 7, NEO_GRB + NEO_KHZ800);
+bool ledState = false;
+unsigned long letztesBlinken = 0;
 
 float temperatur = 0;        // Grad Celsius
 float feuchte    = 0;        // Prozent relative Luftfeuchte - noch nicht gemessen
@@ -123,6 +128,14 @@ void sendeSeite() {
   seite += "<p>Luftfeuchte: " + String(feuchte, 1) + " %</p>";
   seite += "<p>Luftdruck: " + String(druck, 1) + " hPa</p>";
 
+    // Warnung bei zu niedriger oder zu hoher Luftfeuchte
+  if (feuchte < 30) {
+    seite += "<p style='color: red;'>Warnung: Luftfeuchte unter 30 %!</p>";
+  } else if (feuchte > 60) {
+    seite += "<p style='color: red;'>Warnung: Luftfeuchte über 60 %!</p>";
+  }
+
+
   seite += "</body></html>";
   server.send(200, "text/html", seite);
 }
@@ -130,6 +143,12 @@ void sendeSeite() {
 void setup() {
   Serial.begin(115200);
   Wire.begin(8, 10);
+
+  led.begin();
+  led.setBrightness(40);
+  led.clear();
+  led.show();
+
 
   display.begin();
   display.clearBuffer();
@@ -181,4 +200,26 @@ void loop() {
     messen();
     zeigeAufDisplay();
   }
+
+    // Bei zu niedriger oder zu hoher Luftfeuchte rot blinken
+  if (feuchte < 30 || feuchte > 60) {
+    if (millis() - letztesBlinken >= 500) {
+      letztesBlinken = millis();
+      ledState = !ledState;
+
+      if (ledState) {
+        led.setPixelColor(0, led.Color(255, 0, 0));
+      } else {
+        led.clear();
+      }
+
+      led.show();
+    }
+  } else if (ledState) {
+    // LED ausschalten, wenn die Luftfeuchte wieder im Bereich liegt
+    ledState = false;
+    led.clear();
+    led.show();
+  }
+
 }

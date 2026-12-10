@@ -62,6 +62,17 @@ float druck      = 0;        // Hektopascal                  - noch nicht gemess
 unsigned long letzteMessung = 0;
 const unsigned long MESS_ABSTAND = 2000;   // alle 2 Sekunden messen
 
+// ---------- Menü-Variablen ----------
+const int TASTER_SCHWARZ = 4;
+const int TASTER_ROT     = 5;
+int menuIndex    = 0;
+int letzterIndex = -1;
+
+unsigned long letzteTastendruck = 0; // Zeitstempel für Entprellen
+const unsigned long DEBOUNCE_TIME = 200; // Wartezeit in ms
+
+unsigned long currentMillis;
+
 // ---------- Eingabe ----------
 void messen() {
   temperatur = bmp.readTemperature();
@@ -87,7 +98,22 @@ void messen() {
 void zeigeAufDisplay() {
   display.clearBuffer();
   display.setFont(u8g2_font_6x10_tf);
+  
   display.setCursor(0, 10);
+ 
+ // Anzeige abhängig vom aktuellen Index
+  if (menuIndex == 0) {
+    display.print(temperatur, 1);
+    display.print(" C");
+  } else if (menuIndex == 1) {
+    display.print(feuchte, 1);
+    display.print(" %");
+  } else {
+    display.print(druck, 1);
+    display.print(" hPa");
+  }
+
+ /*
   display.print(temperatur, 1);
   display.print(" C");
 
@@ -101,7 +127,7 @@ void zeigeAufDisplay() {
   display.setCursor(0, 32);
   display.print(druck, 1);
   display.print(" hPa");
-
+*/
 
   display.setFont(u8g2_font_4x6_tf);   // kleine Schrift, damit die Adresse passt
   display.setCursor(0, 46);
@@ -149,6 +175,8 @@ void setup() {
   led.clear();
   led.show();
 
+  pinMode(TASTER_SCHWARZ, INPUT_PULLUP);
+  pinMode(TASTER_ROT, INPUT_PULLUP);
 
   display.begin();
   display.clearBuffer();
@@ -195,16 +223,33 @@ void setup() {
 void loop() {
   server.handleClient();        // Hat ein Browser angefragt? Dann antworten.
 
-  if (millis() - letzteMessung >= MESS_ABSTAND) {
-    letzteMessung = millis();
+    // --- Menü-Logik ---
+  currentMillis = millis();
+  if (currentMillis - letzteTastendruck >= DEBOUNCE_TIME) {
+    if (digitalRead(TASTER_SCHWARZ) == LOW) {
+      menuIndex = (menuIndex + 1) % 3;
+      letzteTastendruck = currentMillis;
+    } else if (digitalRead(TASTER_ROT) == LOW) {
+      menuIndex = 0;
+      letzteTastendruck = currentMillis;
+    }
+  }
+
+  if (menuIndex != letzterIndex) {
+    zeigeAufDisplay();
+    letzterIndex = menuIndex;
+  }
+
+  if (currentMillis - letzteMessung >= MESS_ABSTAND) {
+    letzteMessung = currentMillis;
     messen();
     zeigeAufDisplay();
   }
 
     // Bei zu niedriger oder zu hoher Luftfeuchte rot blinken
   if (feuchte < 30 || feuchte > 60) {
-    if (millis() - letztesBlinken >= 500) {
-      letztesBlinken = millis();
+    if (currentMillis - letztesBlinken >= 500) {
+      letztesBlinken = currentMillis;
       ledState = !ledState;
 
       if (ledState) {

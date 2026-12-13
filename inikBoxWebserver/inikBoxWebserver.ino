@@ -161,9 +161,22 @@ void sendeSeite() {
     seite += "<p style='color: red;'>Warnung: Luftfeuchte über 60 %!</p>";
   }
 
-
+  
+  seite += "<p><a href='/weiter'>Weiter</a> | <a href='/start'>Start</a></p>";
   seite += "</body></html>";
   server.send(200, "text/html", seite);
+}
+
+// /weiter - wie schwarzer Taster
+void sendeWeiter() {
+  menuIndex = (menuIndex + 1) % 3;
+  sendeSeite();
+}
+
+// /start - wie roter Taster
+void sendeStart() {
+  menuIndex = 0;
+  sendeSeite();
 }
 
 void setup() {
@@ -214,6 +227,8 @@ void setup() {
 
   // ---------- Webserver starten ----------
   server.on("/", sendeSeite);   // Adresse "/" -> Funktion sendeSeite
+  server.on("/weiter", sendeWeiter);   
+  server.on("/start", sendeStart);    
   server.begin();
 
   messen();

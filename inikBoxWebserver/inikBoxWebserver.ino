@@ -73,6 +73,8 @@ const unsigned long DEBOUNCE_TIME = 200; // Wartezeit in ms
 
 unsigned long currentMillis;
 
+String nachricht = ""; 
+
 // ---------- Eingabe ----------
 void messen() {
   temperatur = bmp.readTemperature();
@@ -108,11 +110,18 @@ void zeigeAufDisplay() {
   } else if (menuIndex == 1) {
     display.print(feuchte, 1);
     display.print(" %");
-  } else {
+  } else if (menuIndex == 2) {
     display.print(druck, 1);
     display.print(" hPa");
-  }
-
+  } else {                                 // 10 Zeichen pro Zeile, 3 Zeilen
+      for (int z = 0; z < 3; z++) {          
+        int von = z * 10;
+        if (von < (int)nachricht.length()) {
+          display.setCursor(0, 10 + z * 11);
+          display.print(nachricht.substring(von, von + 10));
+        }
+      }
+    }
  /*
   display.print(temperatur, 1);
   display.print(" C");
@@ -145,7 +154,6 @@ void sendeSeite() {
   String seite = "<!DOCTYPE html><html><head>";
   seite += "<meta charset='utf-8'>";
   seite += "<meta name='viewport' content='width=device-width'>";
-  seite += "<meta http-equiv='refresh' content='10'>";   // alle 10 s neu laden
   seite += "<title>IniK-Box</title></head><body>";
   seite += "<h1>Meine IniK-Box</h1>";
   seite += "<p>Temperatur: " + String(temperatur, 1) + " &deg;C</p>";
@@ -160,7 +168,13 @@ void sendeSeite() {
   } else if (feuchte > 60) {
     seite += "<p style='color: red;'>Warnung: Luftfeuchte über 60 %!</p>";
   }
-
+   // Nachricht anzeigen
+  seite += "<p>Nachricht: " + nachricht + "</p>";
+  // Formular
+  seite += "<form action='/nachricht' method='post'>";
+  seite += "<input type='text' name='text' maxlength='40'>";
+  seite += "<input type='submit' value='Senden'>";
+  seite += "</form>";
   
   seite += "<p><a href='/weiter'>Weiter</a> | <a href='/start'>Start</a></p>";
   seite += "</body></html>";
@@ -169,7 +183,7 @@ void sendeSeite() {
 
 // /weiter - wie schwarzer Taster
 void sendeWeiter() {
-  menuIndex = (menuIndex + 1) % 3;
+  menuIndex = (menuIndex + 1) % 4;
   sendeSeite();
 }
 
@@ -177,6 +191,14 @@ void sendeWeiter() {
 void sendeStart() {
   menuIndex = 0;
   sendeSeite();
+}
+
+void nimmNachricht() {
+  nachricht = server.arg("text");
+  menuIndex = 3;
+  letzterIndex = -1;              // erzwingt Neuzeichnen, auch wenn Seite 3 schon aktiv war
+  server.sendHeader("Location", "/");
+  server.send(303);
 }
 
 void setup() {
@@ -192,6 +214,7 @@ void setup() {
   pinMode(TASTER_ROT, INPUT_PULLUP);
 
   display.begin();
+  display.enableUTF8Print();  
   display.clearBuffer();
   display.setFont(u8g2_font_6x10_tf);
   display.setCursor(0, 20);
@@ -228,7 +251,8 @@ void setup() {
   // ---------- Webserver starten ----------
   server.on("/", sendeSeite);   // Adresse "/" -> Funktion sendeSeite
   server.on("/weiter", sendeWeiter);   
-  server.on("/start", sendeStart);    
+  server.on("/start", sendeStart);   
+  server.on("/nachricht", HTTP_POST, nimmNachricht); 
   server.begin();
 
   messen();
@@ -242,7 +266,7 @@ void loop() {
   currentMillis = millis();
   if (currentMillis - letzteTastendruck >= DEBOUNCE_TIME) {
     if (digitalRead(TASTER_SCHWARZ) == LOW) {
-      menuIndex = (menuIndex + 1) % 3;
+      menuIndex = (menuIndex + 1) % 4;
       letzteTastendruck = currentMillis;
     } else if (digitalRead(TASTER_ROT) == LOW) {
       menuIndex = 0;

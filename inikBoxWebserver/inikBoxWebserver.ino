@@ -140,12 +140,51 @@ void zeigeAufDisplay() {
 
   display.setFont(u8g2_font_4x6_tf);   // kleine Schrift, damit die Adresse passt
   display.setCursor(0, 46);
+  display.print(WiFi.softAPIP());   //Adresse des WLans
+
   if (WiFi.status() == WL_CONNECTED) {
     display.print(WiFi.localIP());
   } else {
     display.print("kein WLAN");
   }
   display.sendBuffer();
+}
+
+// ueber mit Steckbrief 
+void sendeUeber() {
+  String seite = "<!DOCTYPE html><html><head>";
+  seite += "<meta charset='utf-8'>";
+  seite += "<meta name='viewport' content='width=device-width'>";
+  seite += "<title>Über die IniK-Box</title></head><body>";
+  seite += R"(
+<h1>Über diese Box</h1>
+
+<h2>Steckbrief</h2>
+<p>Name: Marlene </p>
+<p>Kurs: Informatik im Kontext, WiSe 26/27</p>
+
+<p><strong>Problem:</strong> Am Nachttisch, dort wo die eingeatmete Luft
+tatsächlich ist, fehlt eine Steckdose &ndash; und trotzdem soll nachts
+erkennbar sein, wenn es zu kalt oder zu warm zum Schlafen ist.</p>
+
+<p><strong>Nutzen:</strong> Ich sehe morgens datiert, wie die Nacht
+verlief, und werde nachts nur durch ein gedimmtes Pulsieren gewarnt,
+nicht durch Ton oder grelles Display.</p>
+
+<p><strong>Leistung:</strong> Die Box misst mit AHT20/BMP280 Temperatur,
+Feuchte und Druck, schläft im 60-s-Takt, weckt sich per DS3231, zeigt
+Werte nur auf Tastendruck und lädt beim wöchentlichen Anstecken die
+gepufferten Messwerte nach ThingsBoard.</p>
+
+<p><strong>Unterschied zur Kaufhaus-Wetterstation:</strong> Sie gibt
+selbsttätig und schlafverträglich Alarm, statt nur Ziffern anzuzeigen,
+und liefert eine auswertbare Nachtkurve statt eines Momentanwerts.</p>
+
+
+<p><a href='/'>Zurück zur Startseite</a></p>
+)";
+  seite += "</body></html>";
+  server.send(200, "text/html", seite);
 }
 
 // ---------- Ausgabe 2: Webseite ----------
@@ -175,8 +214,7 @@ void sendeSeite() {
   seite += "<input type='text' name='text' maxlength='40'>";
   seite += "<input type='submit' value='Senden'>";
   seite += "</form>";
-  
-  seite += "<p><a href='/weiter'>Weiter</a> | <a href='/start'>Start</a></p>";
+seite += "<p><a href='/weiter'>Weiter</a> | <a href='/start'>Start</a> | <a href='/ueber'>Über diese Box</a></p>";
   seite += "</body></html>";
   server.send(200, "text/html", seite);
 }
@@ -218,13 +256,13 @@ void setup() {
   display.clearBuffer();
   display.setFont(u8g2_font_6x10_tf);
   display.setCursor(0, 20);
-  display.print("Verbinde");
+  display.print("Starte");
   display.sendBuffer();
 
   if (!aht.begin())     Serial.println("AHT20 meldet sich nicht (0x38)");
   if (!bmp.begin(0x77)) Serial.println("BMP280 meldet sich nicht (0x77)");  // Adresse von 0x76 zu 0x77 verändert
 
-  // ---------- ins WLAN ----------
+  /* // ---------- ins WLAN ----------
   WiFi.mode(WIFI_STA);
   WiFi.begin(WLAN_NAME, WLAN_PASSWORT);
   // Verbindet sich deine Box nicht, entferne die beiden // vor der
@@ -247,12 +285,19 @@ void setup() {
   } else {
     Serial.println("Keine Verbindung - WLAN-Name und Passwort in zugangsdaten.h pruefen");
   }
+ */
+   // ---------- eigenes WLAN aufmachen ----------
+  WiFi.mode(WIFI_AP);
+  WiFi.softAP("IniK-Box-Marlene", "stapeluelzen");
+  Serial.print("Eigenes WLAN: IniK-Box-Marlene  Adresse: http://");
+  Serial.println(WiFi.softAPIP()); 
 
   // ---------- Webserver starten ----------
   server.on("/", sendeSeite);   // Adresse "/" -> Funktion sendeSeite
   server.on("/weiter", sendeWeiter);   
   server.on("/start", sendeStart);   
   server.on("/nachricht", HTTP_POST, nimmNachricht); 
+  server.on("/ueber", sendeUeber);    
   server.begin();
 
   messen();
